@@ -45,8 +45,12 @@ async function brapi(path: string): Promise<any> {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
-  if (response.status === 401 || response.status === 402 || response.status === 403) {
-    throw new ProviderError(token ? "O plano atual de cotações não cobre esta consulta." : "Cotações ainda não configuradas.");
+  if ([401, 402, 403, 429].includes(response.status)) {
+    console.warn(`brapi respondeu ${response.status} para ${path}`);
+    if (!token) throw new ProviderError("Cotações ainda não configuradas.");
+    if (response.status === 401) throw new ProviderError("A chave de cotações é inválida ou foi desativada.");
+    if (response.status === 429) throw new ProviderError("Limite de consultas atingido. Tente mais tarde.");
+    throw new ProviderError("O plano atual de cotações não cobre esta consulta.");
   }
   if (response.status === 400 || response.status === 404) return null;
   if (!response.ok) throw new ProviderError("Serviço de cotações indisponível no momento.");

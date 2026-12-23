@@ -48,6 +48,7 @@ describe("/api/market", () => {
   it("não expõe o token na resposta nem na URL", async () => {
     respond({ "/auth/v1/user": {}, "/quote/PETR4": 401 });
     const text = await (await call("action=quote&symbols=PETR4")).text();
+    expect(text).toContain("inválida ou foi desativada");
     expect(text).not.toContain("segredo");
     expect(fetchMock.mock.calls.some(([url]) => url.includes("segredo"))).toBe(false);
   });
