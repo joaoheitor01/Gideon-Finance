@@ -1,134 +1,91 @@
-import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Loader2 } from "lucide-react";
+import { useForm } from "react-hook-form";
+import { Link, useNavigate } from "react-router-dom";
+import { z } from "zod";
+import { FullPageLoader } from "@/components/common/Loading";
+import { PasswordInput } from "@/components/common/PasswordInput";
+import { AuthLayout } from "@/components/layout/AuthLayout";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { z } from "zod";
+import { authErrorMessage } from "@/lib/authErrors";
+import { newPasswordSchema } from "@/lib/schemas";
 
-const passwordSchema = z.string().min(8, "A senha deve ter pelo menos 8 caracteres");
+const schema = z
+  .object({ password: newPasswordSchema, confirmPassword: z.string() })
+  .refine((data) => data.password === data.confirmPassword, { message: "As senhas não coincidem", path: ["confirmPassword"] });
 
 export default function ResetPassword() {
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
+  const { user, loading } = useAuth();
   const navigate = useNavigate();
+  const form = useForm<z.infer<typeof schema>>({
+    resolver: zodResolver(schema),
+    defaultValues: { password: "", confirmPassword: "" },
+  });
+  const { isSubmitting } = form.formState;
 
-  useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'PASSWORD_RECOVERY') {
-        // The user is in the password recovery flow
-      }
-    });
+  if (loading) return <FullPageLoader />;
 
-    return () => {
-      subscription?.unsubscribe();
-    };
-  }, []);
+  if (!user) {
+    return (
+      <AuthLayout title="Link inválido ou expirado" description="Peça um novo link e abra no mesmo navegador em que fez o pedido.">
+        <Button asChild className="h-11 w-full">
+          <Link to="/forgot-password">Pedir novo link</Link>
+        </Button>
+      </AuthLayout>
+    );
+  }
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-
-    if (password !== confirmPassword) {
-      toast({
-        title: "Senhas não conferem",
-        description: "As senhas digitadas não são iguais.",
-        variant: "destructive",
-      });
-      setIsSubmitting(false);
+  const submit = form.handleSubmit(async ({ password }) => {
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) {
+      form.setError("password", { message: authErrorMessage(error) });
       return;
     }
-
-    try {
-      passwordSchema.parse(password);
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        toast({
-          title: "Senha inválida",
-          description: error.errors[0].message,
-          variant: "destructive",
-        });
-        setIsSubmitting(false);
-        return;
-      }
-    }
-
-    const { data, error } = await supabase.auth.updateUser({ password });
-
-    if (error) {
-      toast({
-        title: "Erro ao redefinir senha",
-        description: "Não foi possível redefinir sua senha. Tente novamente.",
-        variant: "destructive",
-      });
-    } else {
-      if (data.user) {
-        await supabase
-          .from("profiles")
-          .update({ failed_login_attempts: 0, account_locked: false })
-          .eq("user_id", data.user.id);
-      }
-      toast({
-        title: "Senha redefinida com sucesso!",
-        description: "Sua senha foi alterada. Você já pode entrar com a nova senha.",
-      });
-      navigate("/auth");
-    }
-
-    setIsSubmitting(false);
-  };
+    toast({ title: "Senha alterada" });
+    navigate("/", { replace: true });
+  });
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4">
-      <div className="w-full max-w-md animate-fade-in">
-        <div className="rounded-2xl border border-border bg-card p-8 shadow-lg">
-          <div className="mb-8 text-center">
-            <h1 className="text-2xl font-bold text-foreground">
-              Redefinir Senha
-            </h1>
-            <p className="mt-2 text-muted-foreground">
-              Digite sua nova senha.
-            </p>
-          </div>
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <Label htmlFor="password">Nova Senha</Label>
-              <Input
-                id="password"
-                type="password"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="mt-1.5 bg-secondary border-0 h-12"
-                required
-              />
-            </div>
-            <div>
-              <Label htmlFor="confirm-password">Confirmar Nova Senha</Label>
-              <Input
-                id="confirm-password"
-                type="password"
-                placeholder="••••••••"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                className="mt-1.5 bg-secondary border-0 h-12"
-                required
-              />
-            </div>
-
-            <Button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full h-12 text-base font-semibold"
-            >
-              {isSubmitting ? "Redefinindo..." : "Redefinir Senha"}
-            </Button>
-          </form>
-        </div>
-      </div>
-    </div>
+    <AuthLayout title="Criar nova senha" description={`Para a conta ${user.email}.`}>
+      <Form {...form}>
+        <form onSubmit={submit} noValidate className="space-y-4">
+          <FormField
+            control={form.control}
+            name="password"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Nova senha</FormLabel>
+                <FormControl>
+                  <PasswordInput autoComplete="new-password" className="h-11" {...field} />
+                </FormControl>
+                <FormDescription>Mínimo de 8 caracteres, com uma maiúscula e um número.</FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="confirmPassword"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Confirmar nova senha</FormLabel>
+                <FormControl>
+                  <PasswordInput autoComplete="new-password" className="h-11" {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <Button type="submit" disabled={isSubmitting} className="h-11 w-full">
+            {isSubmitting && <Loader2 className="animate-spin" />}
+            Salvar nova senha
+          </Button>
+        </form>
+      </Form>
+    </AuthLayout>
   );
 }

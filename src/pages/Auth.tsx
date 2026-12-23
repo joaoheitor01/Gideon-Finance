@@ -1,268 +1,112 @@
-import { useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Loader2 } from "lucide-react";
+import { useForm } from "react-hook-form";
 import { Link, Navigate } from "react-router-dom";
-import { useAuth } from "@/contexts/AuthContext";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { toast } from "@/hooks/use-toast";
 import { z } from "zod";
+import { FullPageLoader } from "@/components/common/Loading";
+import { PasswordInput } from "@/components/common/PasswordInput";
+import { AuthLayout } from "@/components/layout/AuthLayout";
+import { Button } from "@/components/ui/button";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { useAuth } from "@/contexts/AuthContext";
+import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { Eye, EyeOff, Loader2 } from "lucide-react";
+import { authErrorMessage } from "@/lib/authErrors";
+import { emailSchema } from "@/lib/schemas";
 
-const emailSchema = z.string().email("Email inválido");
-const passwordSchema = z.string().min(8, "A senha deve ter pelo menos 8 caracteres");
+const schema = z.object({ email: emailSchema, password: z.string().min(1, "Informe a senha") });
 
-export default function Auth() {
-  const { user, loading, signIn } = useAuth();
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const [formData, setFormData] = useState({
-    email: "",
-    password: "",
-  });
-
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
-        <div className="animate-pulse text-muted-foreground">Carregando...</div>
-      </div>
-    );
-  }
-
-  if (user) {
-    return <Navigate to="/" replace />;
-  }
-
-  const handleGoogleLogin = async () => {
-    try {
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
-        },
-      });
-      if (error) {
-        console.error("Error during Google login:", error.message);
-        toast({
-          title: "Erro ao entrar com Google",
-          description: "Não foi possível autenticar com o Google. Por favor, tente novamente.",
-          variant: "destructive",
-        });
-      }
-    } catch (error) {
-      console.error("An unexpected error occurred during Google login:", error);
-      toast({
-        title: "Erro inesperado",
-        description: "Ocorreu um erro inesperado. Por favor, tente novamente.",
-        variant: "destructive",
-      });
-    }
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-
-    try {
-      emailSchema.parse(formData.email);
-      passwordSchema.parse(formData.password);
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        toast({
-          title: "Dados inválidos",
-          description: error.errors[0].message,
-          variant: "destructive",
-        });
-        setIsSubmitting(false);
-        return;
-      }
-    }
-
-    const { error } = await signIn(formData.email, formData.password);
-    if (error) {
-      if (error.message === "Invalid login credentials" || error.message.includes("Invalid login")) {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("id, account_locked, failed_login_attempts")
-          .eq("email", formData.email)
-          .maybeSingle();
-
-        if (profile) {
-          const newAttempts = (profile.failed_login_attempts || 0) + 1;
-          const locked = newAttempts >= 5;
-
-          await supabase
-            .from("profiles")
-            .update({ failed_login_attempts: newAttempts, account_locked: locked })
-            .eq("id", profile.id);
-
-          if (locked) {
-            toast({
-              title: "Conta bloqueada",
-              description: "Sua conta foi bloqueada por excesso de tentativas. Por favor, recupere sua senha.",
-              variant: "destructive",
-            });
-          } else {
-            toast({
-              title: "Erro ao entrar",
-              description: `Email ou senha incorretos. Você tem mais ${5 - newAttempts} tentativas.`,
-              variant: "destructive",
-            });
-          }
-        } else {
-          toast({
-            title: "Erro ao entrar",
-            description: "Email ou senha incorretos",
-            variant: "destructive",
-          });
-        }
-      } else {
-        toast({
-          title: "Erro ao entrar",
-          description: error.message,
-          variant: "destructive",
-        });
-      }
-    } else {
-      const { data: authData } = await supabase.auth.getUser();
-      if (authData?.user) {
-        await supabase
-          .from("profiles")
-          .update({ failed_login_attempts: 0, account_locked: false })
-          .eq("id", authData.user.id);
-      }
-    }
-
-    setIsSubmitting(false);
-  };
-
+function GoogleIcon() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4">
-      <div className="w-full max-w-md animate-fade-in">
-        <div className="rounded-2xl border border-border bg-card p-8 shadow-lg">
-          <div className="mb-8 text-center">
-            <h1 className="text-2xl font-bold text-foreground">
-              Entrar na Gideon Finance
-            </h1>
-            <p className="mt-2 text-muted-foreground">
-              Bem-vindo de volta
-            </p>
-          </div>
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <Label htmlFor="email" className="text-foreground">
-                Email
-              </Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="seu@email.com"
-                value={formData.email}
-                onChange={(e) =>
-                  setFormData((prev) => ({ ...prev, email: e.target.value }))
-                }
-                className="mt-1.5 bg-secondary border-0 h-12"
-                required
-              />
-            </div>
-
-            <div className="relative">
-              <Label htmlFor="password" className="text-foreground">
-                Senha
-              </Label>
-              <Input
-                id="password"
-                type={showPassword ? "text" : "password"}
-                placeholder="••••••••"
-                value={formData.password}
-                onChange={(e) =>
-                  setFormData((prev) => ({ ...prev, password: e.target.value }))
-                }
-                className="mt-1.5 bg-secondary border-0 h-12 pr-10"
-                required
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-9 text-muted-foreground"
-                aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
-              >
-                {showPassword ? (
-                  <EyeOff className="h-5 w-5" />
-                ) : (
-                  <Eye className="h-5 w-5" />
-                )}
-              </button>
-            </div>
-
-            <Button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full h-12 text-base font-semibold"
-            >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Aguarde...
-                </>
-              ) : (
-                "Acessar Conta"
-              )}
-            </Button>
-          </form>
-
-          <div className="mt-6 text-center">
-            <p className="text-muted-foreground">
-              Ainda não tem conta?{" "}
-              <Link
-                to="/signup"
-                className="text-primary hover:underline font-medium"
-              >
-                Criar Conta
-              </Link>
-            </p>
-            <p className="text-muted-foreground mt-2">
-              Esqueceu sua senha?{" "}
-              <Link
-                to="/forgot-password"
-                className="text-primary hover:underline font-medium"
-              >
-                Recuperar Senha
-              </Link>
-            </p>
-          </div>
-
-          <div className="relative my-6">
-            <div className="absolute inset-0 flex items-center">
-              <span className="w-full border-t" />
-            </div>
-            <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-card px-2 text-muted-foreground">
-                Ou continue com
-              </span>
-            </div>
-          </div>
-
-          <Button
-            variant="outline"
-            className="w-full h-12 text-base"
-            onClick={handleGoogleLogin}
-          >
-            <svg
-              className="mr-2 h-5 w-5"
-              viewBox="0 0 24 24"
-              fill="currentColor"
-            >
-              <path
-                d="M21.35,11.1H12.18V13.83H18.69C18.36,17.64 15.19,19.27 12.19,19.27C8.36,19.27 5,16.25 5,12C5,7.9 8.2,4.73 12.19,4.73C14.03,4.73 15.1,5.5 15.71,6.15L17.84,4.12C16.15,2.44 14.19,2 12.19,2C6.92,2 2,6.58 2,12C2,17.42 6.92,22 12.19,22C17.6,22 21.7,18.35 21.7,12.33C21.7,11.75 21.56,11.4 21.35,11.1Z"
-              />
-            </svg>
-            Google
-          </Button>
-        </div>
-      </div>
-    </div>
+    <svg viewBox="0 0 24 24" aria-hidden>
+      <path fill="#4285F4" d="M23 12.3c0-.8-.1-1.5-.2-2.3H12v4.3h6.2a5.3 5.3 0 0 1-2.3 3.5v2.9h3.7c2.2-2 3.4-4.9 3.4-8.4Z" />
+      <path fill="#34A853" d="M12 23.5c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.3 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.8v3a11.5 11.5 0 0 0 10.2 6.3Z" />
+      <path fill="#FBBC05" d="M5.6 14.2a6.9 6.9 0 0 1 0-4.4v-3H1.8a11.5 11.5 0 0 0 0 10.4l3.8-3Z" />
+      <path fill="#EA4335" d="M12 5.1c1.7 0 3.2.6 4.4 1.7l3.3-3.3A11.5 11.5 0 0 0 1.8 6.8l3.8 3c.9-2.7 3.4-4.7 6.4-4.7Z" />
+    </svg>
   );
 }
 
+export default function Auth() {
+  const { user, loading, signIn } = useAuth();
+  const form = useForm<z.infer<typeof schema>>({ resolver: zodResolver(schema), defaultValues: { email: "", password: "" } });
+  const { isSubmitting } = form.formState;
+
+  if (loading) return <FullPageLoader />;
+  if (user) return <Navigate to="/" replace />;
+
+  const submit = form.handleSubmit(async ({ email, password }) => {
+    const { error } = await signIn(email, password);
+    if (error) form.setError("password", { message: authErrorMessage(error) });
+  });
+
+  const signInWithGoogle = async () => {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}/auth/callback` },
+    });
+    if (error) toast({ title: "Não foi possível entrar com o Google", description: authErrorMessage(error), variant: "destructive" });
+  };
+
+  return (
+    <AuthLayout
+      title="Entrar"
+      description="Acesse suas finanças."
+      footer={
+        <>
+          Ainda não tem conta?{" "}
+          <Link to="/signup" className="font-medium text-primary underline-offset-4 hover:underline">
+            Criar conta
+          </Link>
+        </>
+      }
+    >
+      <Form {...form}>
+        <form onSubmit={submit} noValidate className="space-y-4">
+          <FormField
+            control={form.control}
+            name="email"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>E-mail</FormLabel>
+                <FormControl>
+                  <Input type="email" autoComplete="email" placeholder="voce@email.com" className="h-11" {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="password"
+            render={({ field }) => (
+              <FormItem>
+                <div className="flex items-baseline justify-between">
+                  <FormLabel>Senha</FormLabel>
+                  <Link to="/forgot-password" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
+                    Esqueci a senha
+                  </Link>
+                </div>
+                <FormControl>
+                  <PasswordInput autoComplete="current-password" className="h-11" {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <Button type="submit" disabled={isSubmitting} className="h-11 w-full">
+            {isSubmitting && <Loader2 className="animate-spin" />}
+            Entrar
+          </Button>
+        </form>
+      </Form>
+      <div className="my-5 flex items-center gap-3 text-sm text-muted-foreground">
+        <span className="h-px flex-1 bg-border" /> ou <span className="h-px flex-1 bg-border" />
+      </div>
+      <Button variant="outline" className="h-11 w-full bg-card" onClick={signInWithGoogle}>
+        <GoogleIcon /> Entrar com o Google
+      </Button>
+    </AuthLayout>
+  );
+}

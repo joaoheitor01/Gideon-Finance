@@ -1,73 +1,62 @@
-import { TooltipProvider } from "@/components/ui/tooltip";
-import { Toaster } from "@/components/ui/toaster";
+import { lazy, Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import { AuthProvider } from "@/contexts/AuthContext";
+import { BrowserRouter, Outlet, Route, Routes } from "react-router-dom";
+import { Toaster } from "@/components/ui/toaster";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { FullPageLoader, PageSkeleton } from "@/components/common/Loading";
+import { AppLayout } from "@/components/layout/AppLayout";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
-import Dashboard from "./pages/Dashboard";
-import Investments from "./pages/Investments";
-import Auth from "./pages/Auth";
-import { SignUp } from "./pages/SignUp";
-import ForgotPassword from "./pages/ForgotPassword";
-import ResetPassword from "./pages/ResetPassword";
-import AuthCallback from "./pages/AuthCallback";
-import NotFound from "./pages/NotFound";
+import { AuthProvider } from "@/contexts/AuthContext";
 
-// Cria o cliente do React Query
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Transactions = lazy(() => import("./pages/Transactions"));
+const Investments = lazy(() => import("./pages/Investments"));
+const Auth = lazy(() => import("./pages/Auth"));
+const SignUp = lazy(() => import("./pages/SignUp"));
+const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
+const AuthCallback = lazy(() => import("./pages/AuthCallback"));
+const NotFound = lazy(() => import("./pages/NotFound"));
+
 const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      refetchOnWindowFocus: false,
-      retry: 1,
-      staleTime: 5 * 60 * 1000, // 5 minutos
-    },
-  },
+  defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1, staleTime: 5 * 60 * 1000 } },
 });
 
 const App = () => (
-  // BrowserRouter APENAS AQUI (não no main.tsx)
-  <BrowserRouter
-    future={{
-      v7_startTransition: true,
-      v7_relativeSplatPath: true,
-    }}
-  >
+  <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
     <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <TooltipProvider>
-            {/* Sistema de rotas */}
+      <AuthProvider>
+        <TooltipProvider>
+          <Suspense fallback={<FullPageLoader />}>
             <Routes>
-              {/* Rotas públicas */}
               <Route path="/auth" element={<Auth />} />
               <Route path="/signup" element={<SignUp />} />
               <Route path="/forgot-password" element={<ForgotPassword />} />
               <Route path="/reset-password" element={<ResetPassword />} />
               <Route path="/auth/callback" element={<AuthCallback />} />
-              
-              {/* Rota protegida (dashboard principal) */}
+
               <Route
-                path="/"
                 element={
                   <ProtectedRoute>
-                    <Dashboard />
+                    <AppLayout>
+                      <Suspense fallback={<PageSkeleton />}>
+                        <Outlet />
+                      </Suspense>
+                    </AppLayout>
                   </ProtectedRoute>
                 }
-              />
-              <Route
-                path="/investments"
-                element={
-                  <ProtectedRoute>
-                    <Investments />
-                  </ProtectedRoute>
-                }
-              />
-              
-              {/* Rota 404 - Página não encontrada */}
+              >
+                <Route path="/" element={<Dashboard />} />
+                <Route path="/transactions" element={<Transactions />} />
+                <Route path="/investments" element={<Investments />} />
+              </Route>
+
               <Route path="*" element={<NotFound />} />
             </Routes>
-            <Toaster />
-          </TooltipProvider>
-        </AuthProvider>
+          </Suspense>
+          <Toaster />
+        </TooltipProvider>
+      </AuthProvider>
     </QueryClientProvider>
   </BrowserRouter>
 );

@@ -1,107 +1,67 @@
 import { useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Loader2 } from "lucide-react";
+import { useForm } from "react-hook-form";
 import { Link } from "react-router-dom";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { toast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
 import { z } from "zod";
+import { AuthLayout } from "@/components/layout/AuthLayout";
+import { Button } from "@/components/ui/button";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { supabase } from "@/integrations/supabase/client";
+import { authErrorMessage } from "@/lib/authErrors";
+import { emailSchema } from "@/lib/schemas";
 
-const emailSchema = z.string().email("Email inválido");
+const schema = z.object({ email: emailSchema });
 
 export default function ForgotPassword() {
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [email, setEmail] = useState("");
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const form = useForm<z.infer<typeof schema>>({ resolver: zodResolver(schema), defaultValues: { email: "" } });
+  const { isSubmitting } = form.formState;
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSubmitting(true);
+  const submit = form.handleSubmit(async ({ email }) => {
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` });
+    if (error) form.setError("email", { message: authErrorMessage(error) });
+    else setSentTo(email);
+  });
 
-    try {
-      emailSchema.parse(email);
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        toast({
-          title: "Email inválido",
-          description: error.errors[0].message,
-          variant: "destructive",
-        });
-        setIsSubmitting(false);
-        return;
-      }
-    }
+  const back = (
+    <Link to="/auth" className="font-medium text-primary underline-offset-4 hover:underline">
+      Voltar para o login
+    </Link>
+  );
 
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/reset-password`,
-    });
-
-    if (error) {
-      toast({
-        title: "Erro ao enviar email",
-        description: "Não foi possível enviar o email de recuperação de senha. Tente novamente.",
-        variant: "destructive",
-      });
-    } else {
-      toast({
-        title: "Email enviado!",
-        description: "Verifique sua caixa de entrada para o link de recuperação de senha.",
-      });
-    }
-
-    setIsSubmitting(false);
-  };
+  if (sentTo) {
+    return (
+      <AuthLayout title="Verifique seu e-mail" description={`Se ${sentTo} tiver uma conta, o link para criar uma nova senha chega em instantes.`}>
+        <p className="text-sm">{back}</p>
+      </AuthLayout>
+    );
+  }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4">
-      <div className="w-full max-w-md animate-fade-in">
-        <div className="rounded-2xl border border-border bg-card p-8 shadow-lg">
-          <div className="mb-8 text-center">
-            <h1 className="text-2xl font-bold text-foreground">
-              Recuperar Senha
-            </h1>
-            <p className="mt-2 text-muted-foreground">
-              Digite seu email para receber o link de recuperação.
-            </p>
-          </div>
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <Label htmlFor="email" className="text-foreground">
-                Email
-              </Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="seu@email.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="mt-1.5 bg-secondary border-0 h-12"
-                required
-              />
-            </div>
-
-            <Button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full h-12 text-base font-semibold"
-            >
-              {isSubmitting ? "Enviando..." : "Enviar Link de Recuperação"}
-            </Button>
-          </form>
-
-          <div className="mt-6 text-center">
-            <p className="text-muted-foreground">
-              Lembrou sua senha?{" "}
-              <Link
-                to="/auth"
-                className="text-primary hover:underline font-medium"
-              >
-                Entrar
-              </Link>
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
+    <AuthLayout title="Recuperar senha" description="Enviaremos um link para você criar uma nova senha." footer={back}>
+      <Form {...form}>
+        <form onSubmit={submit} noValidate className="space-y-4">
+          <FormField
+            control={form.control}
+            name="email"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>E-mail</FormLabel>
+                <FormControl>
+                  <Input type="email" autoComplete="email" placeholder="voce@email.com" className="h-11" {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <Button type="submit" disabled={isSubmitting} className="h-11 w-full">
+            {isSubmitting && <Loader2 className="animate-spin" />}
+            Enviar link
+          </Button>
+        </form>
+      </Form>
+    </AuthLayout>
   );
 }

@@ -1,74 +1,22 @@
 import { useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
+import { Navigate } from "react-router-dom";
+import { FullPageLoader } from "@/components/common/Loading";
+import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "@/hooks/use-toast";
 
-const AuthCallback = () => {
-  const navigate = useNavigate();
+/**
+ * Volta do Google. O cliente do Supabase troca o código da URL pela sessão ao iniciar
+ * e o perfil é criado por um gatilho no banco; aqui basta esperar o resultado.
+ */
+export default function AuthCallback() {
+  const { user, loading } = useAuth();
+  const failed = !loading && !user;
 
   useEffect(() => {
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (event, session) => {
-      if (event === "SIGNED_IN" && session) {
-        try {
-          // Check if profile already exists
-          const { data: profile, error: profileError } = await supabase
-            .from("profiles")
-            .select("id")
-            .eq("id", session.user.id)
-            .single();
+    if (failed) toast({ title: "Não foi possível entrar com o Google", description: "Tente novamente.", variant: "destructive" });
+  }, [failed]);
 
-          if (profileError && profileError.code !== "PGRST002") { // Ignore "no rows found"
-            throw new Error(`Error checking profile: ${profileError.message}`);
-          }
-
-          // Create profile if it doesn't exist
-          if (!profile) {
-            const { error: insertError } = await supabase.from("profiles").insert({
-              id: session.user.id,
-              email: session.user.email,
-              name: session.user.user_metadata?.full_name || "Usuário",
-              avatar_url: session.user.user_metadata?.avatar_url,
-            });
-
-            if (insertError) {
-              throw new Error(`Error creating profile: ${insertError.message}`);
-            }
-          }
-          
-          // Redirect to dashboard
-          navigate("/");
-
-        } catch (error) {
-          console.error("Error during auth callback:", error);
-          toast({
-            title: "Erro na autenticação",
-            description: "Não foi possível completar o login. Por favor, tente novamente.",
-            variant: "destructive",
-          });
-          navigate("/auth");
-        }
-      } else if (event === "SIGNED_OUT") {
-        navigate("/auth");
-      }
-    });
-
-    // Cleanup subscription on component unmount
-    return () => {
-      subscription.unsubscribe();
-    };
-  }, [navigate]);
-
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-background">
-      <div className="text-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-        <p className="text-muted-foreground">Finalizando sua autenticação...</p>
-        <p className="text-sm text-foreground mt-2">Aguarde um momento, estamos preparando tudo para você.</p>
-      </div>
-    </div>
-  );
-};
-
-export default AuthCallback;
+  if (user) return <Navigate to="/" replace />;
+  if (failed) return <Navigate to="/auth" replace />;
+  return <FullPageLoader label="Concluindo o acesso" />;
+}

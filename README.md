@@ -1,67 +1,57 @@
-# 💰 Gideon Finance
+# Gideon Finance
 
-O **Gideon Finance** é um aplicativo web de **controle financeiro pessoal**, criado para ajudar pessoas a entender melhor seus **ganhos, gastos e organização do dinheiro** de forma simples e visual.
+Controle financeiro pessoal: entradas, saídas, gastos por categoria e carteira de investimentos em um só lugar.
 
-O projeto será publicado no **Vercel**, permitindo que qualquer pessoa acesse diretamente por um link, sem precisar instalar nada.
+**No ar:** https://gideon-finance.vercel.app
 
----
+## O que faz
 
-## 🎯 O que é o projeto?
+- **Visão geral:** saldo, taxa de poupança, comparação com o período anterior, fluxo mensal e gastos por categoria
+- **Transações:** cadastro, edição, busca, filtros por período, tipo e categoria, e exportação em CSV
+- **Investimentos:** ações, FIIs, ETFs, criptomoedas e renda fixa, com atualização de cotações
+- **Conta:** e-mail e senha ou Google, recuperação de senha, tema claro e escuro
 
-É uma aplicação pensada para:
+## Tecnologias
 
-* acompanhar **entradas e saídas de dinheiro**
-* visualizar gastos de forma clara
-* incentivar o hábito de organização financeira
+React 18, TypeScript, Vite, Tailwind CSS, shadcn/ui, TanStack Query, Supabase (PostgreSQL com RLS) e Vercel.
 
-Tudo isso em uma interface moderna, fácil de usar e acessível pelo navegador.
+## Como rodar
 
----
+Requer Node 20 ou mais novo.
 
-## 👥 Para quem é?
+```bash
+npm install
+cp .env.example .env   # preencha com os dados do seu projeto Supabase
+npm run dev
+```
 
-* 👨‍🎓 Colegas da faculdade
-* 👨‍👩‍👧‍👦 Amigos e familiares
-* 💡 Qualquer pessoa que queira ter mais controle sobre o próprio dinheiro
+`npm run dev` não executa a função `/api/market`. Para testar as cotações, use `npx vercel dev`.
 
-Não é necessário conhecimento técnico para usar o sistema.
+| Comando | O que faz |
+| --- | --- |
+| `npm run build` | Verifica os tipos e gera a versão de produção |
+| `npm test` | Roda os testes |
 
----
+## Variáveis de ambiente
 
-## ⚙️ O que o sistema permite fazer?
+| Variável | Onde é usada |
+| --- | --- |
+| `VITE_SUPABASE_URL` | Navegador e servidor |
+| `VITE_SUPABASE_ANON_KEY` | Navegador e servidor (chave pública; quem protege os dados é o RLS) |
+| `BRAPI_TOKEN` | Só no servidor. Nunca use o prefixo `VITE_` nela |
 
-* Registrar ganhos e despesas
-* Organizar informações financeiras
-* Visualizar o histórico financeiro
-* Acessar tudo online, via navegador
+## Organização
 
-Novas funcionalidades serão adicionadas conforme o projeto evolui.
+```
+api/                 Função serverless de cotações (mantém o token fora do navegador)
+src/lib/             Regras financeiras e formatação, sem React
+src/services/        Acesso ao Supabase e à API de cotações
+src/hooks/           Estado do servidor com TanStack Query
+src/components/      Interface, separada por área
+src/pages/           Telas
+supabase/migrations/ Alterações do banco
+```
 
----
+## Autor
 
-## 🌐 Acesso online
-
-O projeto ficará disponível online via **Vercel**, permitindo acesso rápido e prático através de uma URL pública.
-
----
-
-## 📚 Contexto do Projeto
-
-Este aplicativo faz parte do processo de aprendizado acadêmico em desenvolvimento web e engenharia da computação, aplicando na prática conceitos estudados em sala de aula.
-
----
-
-## 🚧 Status
-
-🟡 Projeto em desenvolvimento — melhorias e novas funcionalidades estão em andamento.
-
----
-
-## 👤 Autor
-
-**João Heitor**
-Estudante de Engenharia da Computação
-
----
-
-✨ *Um projeto simples, com o objetivo de transformar organização financeira em algo acessível para todos.*
+João Heitor Bertoloto, estudante de Engenharia da Computação no IFMT.

@@ -1,122 +1,88 @@
+@import "@fontsource-variable/geist";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* Gideon Finance Design System */
-
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 220 10% 10%;
-
-    --card: 220 10% 98%;
-    --card-foreground: 220 10% 10%;
-
+    color-scheme: light;
+    --background: 220 20% 98%;
+    --foreground: 222 20% 11%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 20% 11%;
     --popover: 0 0% 100%;
-    --popover-foreground: 220 10% 10%;
-
-    --primary: 160 84% 39%;
+    --popover-foreground: 222 20% 11%;
+    --primary: 161 80% 27%;
     --primary-foreground: 0 0% 100%;
-
-    --secondary: 220 10% 94%;
-    --secondary-foreground: 220 10% 20%;
-
-    --muted: 220 10% 94%;
-    --muted-foreground: 220 10% 45%;
-
-    --accent: 160 84% 39%;
-    --accent-foreground: 0 0% 100%;
-
-    --destructive: 0 72% 51%;
+    --secondary: 220 14% 95%;
+    --secondary-foreground: 222 16% 20%;
+    --muted: 220 14% 95%;
+    --muted-foreground: 220 9% 40%;
+    --accent: 220 14% 94%;
+    --accent-foreground: 222 20% 11%;
+    --destructive: 0 70% 45%;
     --destructive-foreground: 0 0% 100%;
-
-    --success: 160 84% 39%;
+    --success: 161 80% 27%;
     --success-foreground: 0 0% 100%;
+    --border: 220 13% 90%;
+    --input: 220 13% 86%;
+    --ring: 161 80% 27%;
+    --radius: 0.625rem;
 
-    --border: 220 10% 90%;
-    --input: 220 10% 90%;
-    --ring: 160 84% 39%;
-
-    --radius: 0.75rem;
-
-    --sidebar-background: 220 10% 98%;
-    --sidebar-foreground: 220 10% 30%;
-    --sidebar-primary: 160 84% 39%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 220 10% 94%;
-    --sidebar-accent-foreground: 220 10% 20%;
-    --sidebar-border: 220 10% 90%;
-    --sidebar-ring: 160 84% 39%;
+    /* Texto de resultado negativo e séries dos gráficos (par validado para daltonismo) */
+    --negative: 12 72% 42%;
+    --chart-income: 162 82% 35%;
+    --chart-expense: 15 79% 57%;
   }
 
   .dark {
-    --background: 0 0% 7%;
-    --foreground: 0 0% 95%;
-
-    --card: 0 0% 11%;
-    --card-foreground: 0 0% 95%;
-
-    --popover: 0 0% 11%;
-    --popover-foreground: 0 0% 95%;
-
-    --primary: 160 84% 39%;
-    --primary-foreground: 0 0% 100%;
-
-    --secondary: 0 0% 15%;
-    --secondary-foreground: 0 0% 90%;
-
-    --muted: 0 0% 15%;
-    --muted-foreground: 0 0% 60%;
-
-    --accent: 160 84% 39%;
-    --accent-foreground: 0 0% 100%;
-
-    --destructive: 0 72% 51%;
+    color-scheme: dark;
+    --background: 210 6% 7%;
+    --foreground: 220 10% 94%;
+    --card: 220 6% 10%;
+    --card-foreground: 220 10% 94%;
+    --popover: 220 6% 12%;
+    --popover-foreground: 220 10% 94%;
+    --primary: 160 58% 45%;
+    --primary-foreground: 160 60% 6%;
+    --secondary: 220 6% 15%;
+    --secondary-foreground: 220 10% 90%;
+    --muted: 220 6% 15%;
+    --muted-foreground: 220 6% 64%;
+    --accent: 220 6% 17%;
+    --accent-foreground: 220 10% 94%;
+    --destructive: 0 62% 48%;
     --destructive-foreground: 0 0% 100%;
+    --success: 160 58% 45%;
+    --success-foreground: 160 60% 6%;
+    --border: 220 6% 18%;
+    --input: 220 6% 22%;
+    --ring: 160 58% 45%;
 
-    --success: 160 84% 39%;
-    --success-foreground: 0 0% 100%;
-
-    --border: 0 0% 18%;
-    --input: 0 0% 18%;
-    --ring: 160 84% 39%;
-
-    --sidebar-background: 0 0% 9%;
-    --sidebar-foreground: 0 0% 85%;
-    --sidebar-primary: 160 84% 39%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 0 0% 15%;
-    --sidebar-accent-foreground: 0 0% 90%;
-    --sidebar-border: 0 0% 18%;
-    --sidebar-ring: 160 84% 39%;
+    --negative: 14 82% 66%;
   }
-}
 
-@layer base {
   * {
     @apply border-border;
   }
 
   body {
-    @apply bg-background text-foreground antialiased;
-    font-feature-settings: "rlig" 1, "calt" 1;
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
   }
 }
 
-@layer utilities {
-  .text-income {
-    @apply text-primary;
-  }
-  
-  .text-expense {
-    @apply text-destructive;
-  }
-  
-  .bg-income {
-    @apply bg-primary/10;
-  }
-  
-  .bg-expense {
-    @apply bg-destructive/10;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
 }

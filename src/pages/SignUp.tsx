@@ -1,346 +1,211 @@
-import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
-import { supabase } from '@/integrations/supabase/client';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { toast } from '@/hooks/use-toast';
-import { Loader2 } from 'lucide-react';
+import { useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Loader2 } from "lucide-react";
+import { useForm } from "react-hook-form";
+import { Link, Navigate } from "react-router-dom";
+import { z } from "zod";
+import { PasswordInput } from "@/components/common/PasswordInput";
+import { SegmentedControl } from "@/components/common/SegmentedControl";
+import { AuthLayout } from "@/components/layout/AuthLayout";
+import { Button } from "@/components/ui/button";
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useAuth } from "@/contexts/AuthContext";
+import { supabase } from "@/integrations/supabase/client";
+import { authErrorMessage } from "@/lib/authErrors";
+import { emailSchema, isAdult, newPasswordSchema } from "@/lib/schemas";
 
-// Schema de validação
-const signUpSchema = z.object({
-  fullName: z.string().min(3, 'Nome deve ter pelo menos 3 caracteres').max(100),
-  email: z.string().email('Email inválido'),
-  password: z.string()
-    .min(8, 'Senha deve ter pelo menos 8 caracteres')
-    .regex(/[A-Z]/, 'Senha deve ter pelo menos uma letra maiúscula')
-    .regex(/[0-9]/, 'Senha deve ter pelo menos um número'),
-  confirmPassword: z.string(),
-  birthDate: z.string().refine((date) => {
-    const birthDate = new Date(date);
-    const today = new Date();
-    const age = today.getFullYear() - birthDate.getFullYear();
-    return age >= 18;
-  }, 'Você deve ter pelo menos 18 anos'),
-  gender: z.enum(['male', 'female', 'other', 'prefer_not_to_say']).optional(),
-  accountType: z.enum(['Pessoal', 'Empresarial'], {
-    required_error: 'Selecione o tipo de conta',
-  }),
-}).refine((data) => data.password === data.confirmPassword, {
-  message: 'Senhas não coincidem',
-  path: ['confirmPassword'],
-});
+const schema = z
+  .object({
+    fullName: z.string().trim().min(3, "O nome deve ter pelo menos 3 caracteres").max(100, "Use até 100 caracteres"),
+    email: emailSchema,
+    accountType: z.enum(["Pessoal", "Empresarial"]),
+    birthDate: z.string().refine((date) => isAdult(date), "É preciso ter pelo menos 18 anos"),
+    gender: z.enum(["male", "female", "other", "prefer_not_to_say"]),
+    password: newPasswordSchema,
+    confirmPassword: z.string(),
+  })
+  .refine((data) => data.password === data.confirmPassword, { message: "As senhas não coincidem", path: ["confirmPassword"] });
 
-type SignUpFormValues = z.infer<typeof signUpSchema>;
+type FormValues = z.infer<typeof schema>;
 
-export function SignUp() {
-  const navigate = useNavigate();
-  const [isLoading, setIsLoading] = useState(false);
-
-  const form = useForm<SignUpFormValues>({
-    resolver: zodResolver(signUpSchema),
+export default function SignUp() {
+  const { user } = useAuth();
+  const [registeredEmail, setRegisteredEmail] = useState<string | null>(null);
+  const form = useForm<FormValues>({
+    resolver: zodResolver(schema),
     defaultValues: {
-      fullName: '',
-      email: '',
-      password: '',
-      confirmPassword: '',
-      birthDate: '',
-      gender: 'prefer_not_to_say',
-      accountType: 'Pessoal',
+      fullName: "",
+      email: "",
+      accountType: "Pessoal",
+      birthDate: "",
+      gender: "prefer_not_to_say",
+      password: "",
+      confirmPassword: "",
     },
   });
+  const { isSubmitting } = form.formState;
 
-  const onSubmit = async (values: SignUpFormValues) => {
-    setIsLoading(true);
+  if (user) return <Navigate to="/" replace />;
 
-    try {
-      const { data: authData, error: authError } = await supabase.auth.signUp({
-        email: values.email,
-        password: values.password,
-        options: {
-          data: {
-            full_name: values.fullName,
-            birth_date: values.birthDate,
-            gender: values.gender,
-            account_type: values.accountType,
-          },
-          emailRedirectTo: `${window.location.origin}/auth`,
+  const submit = form.handleSubmit(async (values) => {
+    // O perfil é criado por um gatilho no banco a partir destes metadados.
+    const { data, error } = await supabase.auth.signUp({
+      email: values.email,
+      password: values.password,
+      options: {
+        data: {
+          full_name: values.fullName,
+          birth_date: values.birthDate,
+          gender: values.gender,
+          account_type: values.accountType,
         },
-      });
+        emailRedirectTo: `${window.location.origin}/auth`,
+      },
+    });
 
-      if (authError) {
-        console.error('Erro no cadastro:', authError);
-
-        if (authError.message.includes('already registered') || authError.code === 'user_already_exists') {
-          throw new Error('Este email já está cadastrado.');
-        }
-
-        throw new Error(authError.message || 'Erro ao criar conta');
-      }
-
-      if (authData.user) {
-        // Create profile
-        const { error: profileError } = await supabase
-          .from('profiles')
-          .insert({
-            id: authData.user.id,
-            email: values.email,
-            name: values.fullName,
-          });
-
-        if (profileError) {
-          console.error('Erro ao criar profile:', profileError);
-        }
-
-        toast({
-          title: 'Cadastro realizado com sucesso!',
-          description: 'Verifique seu email para confirmar sua conta.',
-        });
-
-        setTimeout(() => {
-          navigate('/auth');
-        }, 2000);
-      }
-
-    } catch (error: any) {
-      toast({
-        title: 'Erro ao cadastrar',
-        description: error.message || 'Ocorreu um erro inesperado.',
-        variant: 'destructive',
-      });
-    } finally {
-      setIsLoading(false);
+    if (error) {
+      form.setError("email", { message: authErrorMessage(error) }, { shouldFocus: true });
+      return;
     }
-  };
+    // Para um e-mail já confirmado, o Supabase responde sem erro e sem identidades.
+    if (data.user?.identities?.length === 0) {
+      form.setError("email", { message: "Este e-mail já está cadastrado." }, { shouldFocus: true });
+      return;
+    }
+    if (!data.session) setRegisteredEmail(values.email);
+  });
+
+  const loginLink = (
+    <Link to="/auth" className="font-medium text-primary underline-offset-4 hover:underline">
+      Entrar
+    </Link>
+  );
+
+  if (registeredEmail) {
+    return (
+      <AuthLayout title="Confirme seu e-mail" description={`Enviamos um link para ${registeredEmail}. Abra-o para ativar sua conta.`}>
+        <p className="text-sm">{loginLink}</p>
+      </AuthLayout>
+    );
+  }
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4">
-      <Card className="w-full max-w-md shadow-xl">
-        <CardHeader className="text-center">
-          <div className="flex justify-center mb-4">
-            <div className="w-12 h-12 bg-primary rounded-full flex items-center justify-center">
-              <span className="text-2xl text-primary-foreground">$</span>
-            </div>
+    <AuthLayout title="Criar conta" description="Comece a organizar seu dinheiro." footer={<>Já tem conta? {loginLink}</>}>
+      <Form {...form}>
+        <form onSubmit={submit} noValidate className="space-y-4">
+          <FormField
+            control={form.control}
+            name="accountType"
+            render={({ field }) => (
+              <SegmentedControl
+                label="Tipo de uso"
+                value={field.value}
+                onChange={field.onChange}
+                options={[
+                  { value: "Pessoal", label: "Pessoal" },
+                  { value: "Empresarial", label: "Empresarial" },
+                ]}
+              />
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="fullName"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Nome completo</FormLabel>
+                <FormControl>
+                  <Input autoComplete="name" className="h-11" {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="email"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>E-mail</FormLabel>
+                <FormControl>
+                  <Input type="email" autoComplete="email" placeholder="voce@email.com" className="h-11" {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <div className="grid grid-cols-2 gap-4">
+            <FormField
+              control={form.control}
+              name="birthDate"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Nascimento</FormLabel>
+                  <FormControl>
+                    <Input type="date" autoComplete="bday" className="h-11" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="gender"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Gênero</FormLabel>
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <FormControl>
+                      <SelectTrigger className="h-11">
+                        <SelectValue />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="prefer_not_to_say">Não informar</SelectItem>
+                      <SelectItem value="female">Feminino</SelectItem>
+                      <SelectItem value="male">Masculino</SelectItem>
+                      <SelectItem value="other">Outro</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </FormItem>
+              )}
+            />
           </div>
-          <CardTitle className="text-2xl font-bold">Criar Conta</CardTitle>
-          <CardDescription>
-            Preencha seus dados para começar a gerenciar suas finanças
-          </CardDescription>
-        </CardHeader>
-
-        <CardContent>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-              {/* Nome Completo */}
-              <FormField
-                control={form.control}
-                name="fullName"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Nome Completo *</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder="Seu nome completo"
-                        {...field}
-                        disabled={isLoading}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              {/* Email */}
-              <FormField
-                control={form.control}
-                name="email"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Email *</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="email"
-                        placeholder="seu@email.com"
-                        {...field}
-                        disabled={isLoading}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              {/* Tipo de Conta */}
-              <FormField
-                control={form.control}
-                name="accountType"
-                render={({ field }) => (
-                  <FormItem className="space-y-3">
-                    <FormLabel>Tipo de Uso *</FormLabel>
-                    <FormControl>
-                      <RadioGroup
-                        onValueChange={field.onChange}
-                        defaultValue={field.value}
-                        className="flex space-x-4"
-                        disabled={isLoading}
-                      >
-                        <FormItem className="flex items-center space-x-2">
-                          <FormControl>
-                            <RadioGroupItem value="Pessoal" id="r1" />
-                          </FormControl>
-                          <FormLabel htmlFor="r1" className="font-normal">Pessoal</FormLabel>
-                        </FormItem>
-                        <FormItem className="flex items-center space-x-2">
-                          <FormControl>
-                            <RadioGroupItem value="Empresarial" id="r2" />
-                          </FormControl>
-                          <FormLabel htmlFor="r2" className="font-normal">Empresarial</FormLabel>
-                        </FormItem>
-                      </RadioGroup>
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              {/* Data de Nascimento */}
-              <FormField
-                control={form.control}
-                name="birthDate"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Data de Nascimento *</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="date"
-                        {...field}
-                        disabled={isLoading}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              {/* Gênero */}
-              <FormField
-                control={form.control}
-                name="gender"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Gênero</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value} disabled={isLoading}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Selecione" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="male">Masculino</SelectItem>
-                        <SelectItem value="female">Feminino</SelectItem>
-                        <SelectItem value="other">Outro</SelectItem>
-                        <SelectItem value="prefer_not_to_say">Prefiro não informar</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              {/* Senha */}
-              <FormField
-                control={form.control}
-                name="password"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Senha *</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="password"
-                        placeholder="••••••••"
-                        {...field}
-                        disabled={isLoading}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                    <p className="text-xs text-muted-foreground mt-1">
-                      Mínimo 8 caracteres, 1 letra maiúscula e 1 número
-                    </p>
-                  </FormItem>
-                )}
-              />
-
-              {/* Confirmar Senha */}
-              <FormField
-                control={form.control}
-                name="confirmPassword"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Confirmar Senha *</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="password"
-                        placeholder="••••••••"
-                        {...field}
-                        disabled={isLoading}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              {/* Botão de Cadastro */}
-              <Button
-                type="submit"
-                className="w-full"
-                disabled={isLoading}
-              >
-                {isLoading ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Cadastrando...
-                  </>
-                ) : (
-                  'Criar Conta'
-                )}
-              </Button>
-
-              {/* Link para Login */}
-              <div className="text-center mt-4">
-                <p className="text-sm text-muted-foreground">
-                  Já tem conta?{' '}
-                  <Link
-                    to="/auth"
-                    className="text-primary hover:text-primary/90 font-semibold"
-                  >
-                    Fazer Login
-                  </Link>
-                </p>
-              </div>
-            </form>
-          </Form>
-
-          {/* Termos e Condições */}
-          <p className="text-xs text-muted-foreground text-center mt-6">
-            Ao criar uma conta, você concorda com nossos{' '}
-            <a href="#" className="text-primary hover:underline">
-              Termos de Serviço
-            </a>{' '}
-            e{' '}
-            <a href="#" className="text-primary hover:underline">
-              Política de Privacidade
-            </a>
-            .
-          </p>
-        </CardContent>
-      </Card>
-    </div>
+          <FormField
+            control={form.control}
+            name="password"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Senha</FormLabel>
+                <FormControl>
+                  <PasswordInput autoComplete="new-password" className="h-11" {...field} />
+                </FormControl>
+                <FormDescription>Mínimo de 8 caracteres, com uma maiúscula e um número.</FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="confirmPassword"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Confirmar senha</FormLabel>
+                <FormControl>
+                  <PasswordInput autoComplete="new-password" className="h-11" {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <Button type="submit" disabled={isSubmitting} className="h-11 w-full">
+            {isSubmitting && <Loader2 className="animate-spin" />}
+            Criar conta
+          </Button>
+        </form>
+      </Form>
+    </AuthLayout>
   );
 }

@@ -22,3 +22,10 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Segredos e configuração local
+.env
+.env.*
+!.env.example
+.openclaude-profile.json
+.vercel
