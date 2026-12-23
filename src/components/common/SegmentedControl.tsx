@@ -20,7 +20,7 @@ export function SegmentedControl<T extends string>({ label, value, options, onCh
           className={cn(
             "flex-1 rounded px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            option.value === value && "bg-card text-foreground shadow-sm dark:bg-accent",
+            option.value === value && "bg-card text-foreground shadow-sm dark:bg-foreground/15",
           )}
         >
           {option.label}

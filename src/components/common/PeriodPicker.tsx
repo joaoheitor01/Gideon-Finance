@@ -10,12 +10,12 @@ interface PeriodPickerProps {
 
 export function PeriodPicker({ period, years, onChange }: PeriodPickerProps) {
   return (
-    <div className="flex gap-2">
+    <div className="flex w-full gap-2 sm:w-auto">
       <Select
         value={period.month === null ? "all" : String(period.month)}
         onValueChange={(value) => onChange({ ...period, month: value === "all" ? null : Number(value) })}
       >
-        <SelectTrigger className="w-[9.5rem] bg-card" aria-label="Mês">
+        <SelectTrigger className="flex-1 bg-card sm:w-[9.5rem] sm:flex-none" aria-label="Mês">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -28,7 +28,7 @@ export function PeriodPicker({ period, years, onChange }: PeriodPickerProps) {
         </SelectContent>
       </Select>
       <Select value={String(period.year)} onValueChange={(value) => onChange({ ...period, year: Number(value) })}>
-        <SelectTrigger className="w-24 bg-card" aria-label="Ano">
+        <SelectTrigger className="w-28 bg-card sm:w-24" aria-label="Ano">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

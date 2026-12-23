@@ -87,10 +87,10 @@ export default function Transactions() {
     <div className="space-y-6">
       <PageHeader title="Transações">
         <PeriodPicker period={{ year, month }} years={years} onChange={changePeriod} />
-        <Button variant="outline" onClick={exportCsv} disabled={filtered.length === 0} className="bg-card">
+        <Button variant="outline" onClick={exportCsv} disabled={filtered.length === 0} className="flex-1 bg-card sm:flex-none">
           <Download /> Exportar CSV
         </Button>
-        <Button onClick={create}>
+        <Button onClick={create} className="flex-1 sm:flex-none">
           <Plus /> Nova transação
         </Button>
       </PageHeader>

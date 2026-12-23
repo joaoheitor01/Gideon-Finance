@@ -1,4 +1,5 @@
 const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const signedCurrency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", signDisplay: "exceptZero" });
 const compact = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
 const decimal = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const quantity = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 8 });
@@ -14,6 +15,8 @@ export const CATEGORIES = [
 ];
 
 export const formatCurrency = (value: number) => currency.format(value);
+/** Com sinal explícito: "+R$ 10,00" ou "-R$ 10,00". */
+export const formatSignedCurrency = (value: number) => signedCurrency.format(value);
 export const formatCompact = (value: number) => compact.format(value);
 export const formatDecimal = (value: number) => decimal.format(value);
 export const formatQuantity = (value: number) => quantity.format(value);

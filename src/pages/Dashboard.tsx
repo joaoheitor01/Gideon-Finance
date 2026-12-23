@@ -60,7 +60,7 @@ export default function Dashboard() {
   }
 
   const newButton = (
-    <Button onClick={create}>
+    <Button onClick={create} className="flex-1 sm:flex-none">
       <Plus /> Nova transação
     </Button>
   );

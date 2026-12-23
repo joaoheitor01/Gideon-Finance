@@ -1,6 +1,6 @@
 import { RowActions } from "@/components/common/RowActions";
 import { getPositionResult } from "@/lib/finance";
-import { formatCurrency, formatPercent, formatQuantity } from "@/lib/formatters";
+import { formatCurrency, formatPercent, formatQuantity, formatSignedCurrency } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import { INVESTMENT_TYPES, type Investment } from "@/services/investments";
 
@@ -44,7 +44,7 @@ export function PortfolioTable({ investments, onEdit, onDelete }: PortfolioTable
                 <td className="py-2.5 pr-4 text-right tabular-nums">{formatCurrency(i.current_price ?? i.purchase_price)}</td>
                 <td className="py-2.5 pr-4 text-right font-medium tabular-nums">{formatCurrency(result.current)}</td>
                 <td className="py-2.5 pr-4 text-right">
-                  <span className={cn("block", resultClass(result.profit))}>{formatCurrency(result.profit)}</span>
+                  <span className={cn("block", resultClass(result.profit))}>{formatSignedCurrency(result.profit)}</span>
                   <span className="tabular-nums text-muted-foreground">{formatPercent(result.profitability, { signed: true })}</span>
                 </td>
                 <td className="py-2.5 text-right">

@@ -11,7 +11,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { useInvestments } from "@/hooks/useInvestments";
 import { getPositionResult } from "@/lib/finance";
-import { formatCurrency, formatPercent } from "@/lib/formatters";
+import { formatCurrency, formatPercent, formatSignedCurrency } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import { hasMarketPrice, INVESTMENT_TYPES, type Investment } from "@/services/investments";
 
@@ -52,7 +52,7 @@ export default function Investments() {
   }
 
   const newButton = (
-    <Button onClick={() => openForm(null)}>
+    <Button onClick={() => openForm(null)} className="flex-1 sm:flex-none">
       <Plus /> Novo investimento
     </Button>
   );
@@ -62,7 +62,7 @@ export default function Investments() {
     <div className="space-y-6">
       <PageHeader title="Investimentos">
         {investments.some((i) => hasMarketPrice(i.type)) && (
-          <Button variant="outline" className="bg-card" onClick={() => refreshPrices()} disabled={isRefreshing}>
+          <Button variant="outline" className="flex-1 bg-card sm:flex-none" onClick={() => refreshPrices()} disabled={isRefreshing}>
             <RefreshCw className={cn(isRefreshing && "animate-spin")} /> Atualizar cotações
           </Button>
         )}
@@ -90,7 +90,7 @@ export default function Investments() {
             </div>
             <div className="border-t p-5 sm:border-l sm:border-t-0">
               <p className="text-sm text-muted-foreground">Resultado</p>
-              <p className={cn("mt-1 text-xl font-semibold tabular-nums tracking-tight", resultColor)}>{formatCurrency(total.profit)}</p>
+              <p className={cn("mt-1 text-xl font-semibold tabular-nums tracking-tight", resultColor)}>{formatSignedCurrency(total.profit)}</p>
               <p className="mt-1 text-sm tabular-nums text-muted-foreground">
                 {formatPercent(total.profitability, { signed: true })} sobre o investido
               </p>

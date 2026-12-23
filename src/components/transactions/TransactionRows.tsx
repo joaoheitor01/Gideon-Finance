@@ -1,6 +1,6 @@
 import { RowActions } from "@/components/common/RowActions";
 import type { Transaction } from "@/lib/finance";
-import { formatCurrency, formatDate } from "@/lib/formatters";
+import { formatDate, formatSignedCurrency } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 
 interface TransactionRowsProps {
@@ -21,7 +21,7 @@ export function TransactionRows({ transactions, onEdit, onDelete }: TransactionR
             </p>
           </div>
           <span className={cn("shrink-0 text-sm font-medium tabular-nums", t.type === "entrada" && "text-primary")}>
-            {t.type === "entrada" ? "+" : "−"} {formatCurrency(t.amount)}
+            {formatSignedCurrency(t.type === "entrada" ? t.amount : -t.amount)}
           </span>
           <RowActions label={t.description} onEdit={() => onEdit(t)} onDelete={() => onDelete(t)} />
         </li>
