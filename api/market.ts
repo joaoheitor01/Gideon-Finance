@@ -11,6 +11,8 @@ const BRAPI = "https://brapi.dev/api";
 const MERCADO_BITCOIN = "https://api.mercadobitcoin.net/api/v4";
 const CRYPTO = new Set(["BTC", "ETH", "SOL", "XRP", "ADA", "DOGE", "LTC", "USDT", "USDC", "BNB", "DOT", "AVAX", "LINK"]);
 const SYMBOL = /^[A-Z0-9]{2,12}$/;
+/** Mercado fracionário: SBFG3F tem a mesma referência de preço de SBFG3. */
+const wholeLot = (symbol: string) => symbol.replace(/^([A-Z]{4}\d{1,2})F$/, "$1");
 const MAX_SYMBOLS = 30;
 const TIMEOUT_MS = 8000;
 
@@ -63,7 +65,7 @@ async function quote(symbol: string): Promise<number | null> {
     return Number(ticker?.last) || null;
   }
   // Uma chamada por ativo: o plano gratuito da brapi não aceita lote.
-  const data = await brapi(`/quote/${symbol}`);
+  const data = await brapi(`/quote/${wholeLot(symbol)}`);
   return Number(data?.results?.[0]?.regularMarketPrice) || null;
 }
 
@@ -89,12 +91,10 @@ async function search(query: string) {
 
   try {
     const data = await brapi(`/quote/list?search=${encodeURIComponent(query)}&limit=10`);
-    const stocks = (data?.stocks ?? []).map((item: { stock: string; name: string; type: string; close: number | null }) => ({
-      ticker: item.stock,
-      name: item.name,
-      type: item.type === "fund" ? "fii" : "acao",
-      price: item.close,
-    }));
+    const found: { stock: string; name: string; type: string; close: number | null }[] = data?.stocks ?? [];
+    const stocks = found
+      .filter((item) => item.stock === wholeLot(item.stock) || item.stock === query)
+      .map((item) => ({ ticker: item.stock, name: item.name, type: item.type === "fund" ? "fii" : "acao", price: item.close }));
     return [...crypto, ...stocks];
   } catch (error) {
     if (crypto.length > 0) return crypto;
@@ -120,7 +120,7 @@ async function history(symbol: string, date: string): Promise<number | null> {
     return Number(data?.c?.at(-1)) || null;
   }
 
-  const data = await brapi(`/quote/${symbol}?range=${historyRange(date)}&interval=1d`);
+  const data = await brapi(`/quote/${wholeLot(symbol)}?range=${historyRange(date)}&interval=1d`);
   const candles: { date: number; close: number | null }[] = data?.results?.[0]?.historicalDataPrice ?? [];
   const previous = candles.filter((candle) => candle.close != null && candle.date <= endOfDay).sort((a, b) => b.date - a.date)[0];
   // Mais de 10 dias de distância significa que a série não cobre a data pedida.

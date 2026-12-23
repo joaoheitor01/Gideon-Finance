@@ -39,6 +39,12 @@ describe("/api/market", () => {
     expect(body).toMatchObject({ prices: { PETR4: 38.5, BTC: 500000.1 }, missing: ["XXXX3"] });
   });
 
+  it("usa o papel principal para códigos do fracionário", async () => {
+    respond({ "/auth/v1/user": {}, "/quote/SBFG3": { results: [{ regularMarketPrice: 13 }] } });
+    expect((await (await call("action=quote&symbols=SBFG3F")).json()).prices).toEqual({ SBFG3F: 13 });
+    expect(fetchMock.mock.calls.at(-1)?.[0]).toMatch(/\/quote\/SBFG3$/);
+  });
+
   it("não expõe o token na resposta nem na URL", async () => {
     respond({ "/auth/v1/user": {}, "/quote/PETR4": 401 });
     const text = await (await call("action=quote&symbols=PETR4")).text();
